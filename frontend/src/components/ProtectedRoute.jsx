@@ -65,13 +65,15 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   // Poster boys fill their profile form BEFORE admin approval. While their
-  // account is pending they may only reach the form (/posterboy/dashboard)
-  // and the awaiting-approval screen (/posterboy/pending).
+  // account is pending they may only reach the form (/posterboy/dashboard),
+  // the awaiting-approval screen (/posterboy/pending) and the package page
+  // (they can subscribe before approval).
   if (
     user.role === "POSTER_BOY" &&
     user.approvalStatus !== "approved" &&
     pathname !== "/posterboy/pending" &&
-    pathname !== "/posterboy/dashboard"
+    pathname !== "/posterboy/dashboard" &&
+    pathname !== "/posterboy/package"
   ) {
     return <Navigate to="/posterboy/pending" replace />;
   }

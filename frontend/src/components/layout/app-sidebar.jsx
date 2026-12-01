@@ -47,6 +47,7 @@ const navItemsByRole = {
   ],
   poster_boy: [
     { to: "/posterboy/dashboard", icon: Megaphone, label: "Dashboard" },
+    { to: "/posterboy/package", icon: Package, label: "My Package" },
   ],
   admin: [
     { to: "/admin/dashboard", icon: LayoutDashboard, label: "Dashboard" },

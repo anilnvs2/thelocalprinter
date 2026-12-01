@@ -28,6 +28,13 @@ app.use(cors({ origin: function (origin, callback) {
     callback(null, false);
   }
 }, credentials: true }));
+// Razorpay webhook needs the raw body for HMAC signature verification, so it
+// is mounted BEFORE the JSON body parser (express.json skips paths whose
+// body is already parsed via req._body).
+app.use(
+  "/api/subscription/webhook",
+  express.raw({ type: "application/json" })
+);
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 

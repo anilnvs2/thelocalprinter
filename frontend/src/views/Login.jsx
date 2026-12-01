@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 import ThemeToggle from "../components/ThemeToggle";
+import FirstLoginTrialModal from "../components/subscription/FirstLoginTrialModal";
 import { Mail, Lock, Eye, EyeOff, Printer, AlertCircle, Loader2 } from "lucide-react";
 import { Card, CardContent } from "../components/ui/card";
 import { Input } from "../components/ui/input";
@@ -17,6 +18,9 @@ const Login = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [redirectParam, setRedirectParam] = useState("");
+  const [trialModalOpen, setTrialModalOpen] = useState(false);
+  const [trialEndsAt, setTrialEndsAt] = useState(null);
+  const [pendingRedirect, setPendingRedirect] = useState(null);
   const { login, checkVendorOnboarding } = useAuth();
   const router = useRouter();
 
@@ -26,6 +30,24 @@ const Login = () => {
     if (target && target.startsWith("/")) setRedirectParam(target);
   }, []);
 
+  const resolveRedirect = async (user) => {
+    if (redirectParam && user.role !== "ADMIN") return redirectParam;
+    if (user.role === "VENDOR") {
+      const onboarding = await checkVendorOnboarding();
+      if (!onboarding || !onboarding.hasBusiness) return "/vendor/businesses/new";
+      if (onboarding.firstBusinessStatus === "pending") return "/vendor/pending";
+      if (onboarding.firstBusinessStatus === "rejected") return "/vendor/businesses";
+      return "/vendor/dashboard";
+    }
+    if (user.role === "POSTER_BOY") {
+      // The dashboard routes pending workers to the form or the
+      // awaiting-approval screen depending on whether they've submitted.
+      return "/posterboy/dashboard";
+    }
+    const redirectMap = { ADMIN: "/admin/dashboard", USER: "/user/dashboard/wishlist" };
+    return redirectMap[user.role] || "/user/dashboard/wishlist";
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -33,25 +55,28 @@ const Login = () => {
     setLoading(true);
     try {
       const user = await login(email, password);
-      if (redirectParam && user.role !== "ADMIN") {
-        router.push(redirectParam);
-      } else if (user.role === "VENDOR") {
-        const onboarding = await checkVendorOnboarding();
-        if (!onboarding || !onboarding.hasBusiness) router.push("/vendor/businesses/new");
-        else if (onboarding.firstBusinessStatus === "pending") router.push("/vendor/pending");
-        else if (onboarding.firstBusinessStatus === "rejected") router.push("/vendor/businesses");
-        else router.push("/vendor/dashboard");
-      } else if (user.role === "POSTER_BOY") {
-        // The dashboard routes pending workers to the form or the
-        // awaiting-approval screen depending on whether they've submitted.
-        router.push("/posterboy/dashboard");
+      const dest = await resolveRedirect(user);
+
+      // First login starts the 1-day free trial — show the welcome modal
+      // before navigating so the user sees the trial end date + plans.
+      if (user.trialJustStarted && user.role !== "ADMIN") {
+        setTrialEndsAt(user.trialEndsAt || null);
+        setPendingRedirect(dest);
+        setTrialModalOpen(true);
       } else {
-        const redirectMap = { ADMIN: "/admin/dashboard", USER: "/user/dashboard/wishlist" };
-        router.push(redirectMap[user.role] || "/user/dashboard/wishlist");
+        router.push(dest);
       }
     } catch (err) {
       setError(err.response?.data?.message || "Login failed. Please try again.");
     } finally { setLoading(false); }
+  };
+
+  const handleTrialModalClose = () => {
+    setTrialModalOpen(false);
+    if (pendingRedirect) {
+      router.push(pendingRedirect);
+      setPendingRedirect(null);
+    }
   };
 
   return (
@@ -162,6 +187,15 @@ const Login = () => {
           </p>
         </div>
       </div>
+
+      <FirstLoginTrialModal
+        open={trialModalOpen}
+        onOpenChange={(open) => {
+          if (!open) handleTrialModalClose();
+          else setTrialModalOpen(true);
+        }}
+        trialEndsAt={trialEndsAt}
+      />
     </div>
   );
 };

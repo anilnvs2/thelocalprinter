@@ -49,11 +49,11 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await api.post("/auth/login", { email, password });
-    const { user: userData, token: tokenData } = res.data.data;
+    const { user: userData, token: tokenData, trialJustStarted } = res.data.data;
     localStorage.setItem("token", tokenData);
     setToken(tokenData);
     setUser(userData);
-    return userData;
+    return { ...userData, trialJustStarted: !!trialJustStarted };
   };
 
   const signup = async (fullName, email, password, role, additionalData = {}) => {

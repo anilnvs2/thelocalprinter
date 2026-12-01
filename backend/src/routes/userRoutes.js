@@ -1,6 +1,6 @@
 const express = require("express");
 const { authenticateUser, authorizeRole } = require("../middlewares/auth");
-const { requireActiveSubscription } = require("../middlewares/subscription");
+const { requireActiveSubscription, requireSubscription } = require("../middlewares/subscription");
 const {
   getDashboard,
   getPublicBusinesses,
@@ -67,7 +67,11 @@ router.get(
   getPublicPosterBoys
 );
 router.get("/public/poster-boys/:id", getPublicPosterBoyById);
-router.post("/public/poster-boys/:id/contact", revealPosterBoyContact);
+router.post(
+  "/public/poster-boys/:id/contact",
+  requireSubscription,
+  revealPosterBoyContact
+);
 
 router.get("/public/categories", async (req, res) => {
   try {

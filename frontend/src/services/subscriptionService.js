@@ -10,8 +10,11 @@ export const getSubscriptionStatus = async () => {
   return response.data;
 };
 
-export const createSubscriptionOrder = async (planId) => {
-  const response = await api.post("/subscription/create-order", { planId });
+export const createSubscriptionOrder = async (planId, couponCode) => {
+  const response = await api.post("/subscription/create-order", {
+    planId,
+    ...(couponCode ? { couponCode } : {}),
+  });
   return response.data;
 };
 

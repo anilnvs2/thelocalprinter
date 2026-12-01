@@ -1,6 +1,47 @@
 const Coupon = require("../models/Coupon");
 const CouponUsage = require("../models/CouponUsage");
 
+// Shared eligibility check used by validate/apply/consume and by the
+// subscription checkout when a coupon code is supplied. Returns { coupon }
+// when usable, otherwise { message } describing why it was rejected.
+const resolveUserCoupon = async (code, userId, role) => {
+  if (!code) return { message: "Coupon code is required" };
+
+  const coupon = await Coupon.findOne({ code: String(code).trim().toUpperCase() });
+  if (!coupon) return { message: "Invalid coupon" };
+
+  const type = role === "VENDOR" ? "VENDOR" : "USER";
+  if (coupon.type !== type) {
+    return { message: "This coupon is not valid for your account" };
+  }
+  if (coupon.status !== "active") {
+    return { message: "Coupon is no longer available" };
+  }
+  if (coupon.assignedTo && coupon.assignedTo.toString() !== userId) {
+    return { message: "This coupon is not assigned to your account" };
+  }
+
+  const now = new Date();
+  if (coupon.validFrom && now < coupon.validFrom) {
+    return { message: "This coupon is not yet valid" };
+  }
+  if (coupon.validUntil && now > coupon.validUntil) {
+    return { message: "Coupon has expired" };
+  }
+
+  const existingUsage = await CouponUsage.findOne({
+    coupon: coupon._id,
+    user: userId,
+  });
+  if (existingUsage) {
+    return { message: "Coupon has already been used" };
+  }
+
+  return { coupon };
+};
+
+exports.resolveUserCoupon = resolveUserCoupon;
+
 // ─── User/Vendor: Get My Coupons ───
 
 exports.getMyCoupons = async (req, res) => {
@@ -182,62 +223,9 @@ exports.applyCoupon = async (req, res) => {
       });
     }
 
-    const coupon = await Coupon.findOne({ code: code.trim().toUpperCase() });
-
+    const { coupon, message } = await resolveUserCoupon(code, userId, role);
     if (!coupon) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid coupon",
-      });
-    }
-
-    const type = role === "VENDOR" ? "VENDOR" : "USER";
-    if (coupon.type !== type) {
-      return res.status(400).json({
-        success: false,
-        message: "This coupon is not valid for your account",
-      });
-    }
-
-    if (coupon.status !== "active") {
-      return res.status(400).json({
-        success: false,
-        message: "Coupon is no longer available",
-      });
-    }
-
-    if (coupon.assignedTo && coupon.assignedTo.toString() !== userId) {
-      return res.status(400).json({
-        success: false,
-        message: "This coupon is not assigned to your account",
-      });
-    }
-
-    const now = new Date();
-    if (coupon.validFrom && now < coupon.validFrom) {
-      return res.status(400).json({
-        success: false,
-        message: "This coupon is not yet valid",
-      });
-    }
-
-    if (coupon.validUntil && now > coupon.validUntil) {
-      return res.status(400).json({
-        success: false,
-        message: "Coupon has expired",
-      });
-    }
-
-    const existingUsage = await CouponUsage.findOne({
-      coupon: coupon._id,
-      user: userId,
-    });
-
-    if (existingUsage) {
-      return res.status(400).json({
-        success: false,
-        message: "Coupon has already been used",
-      });
+      return res.status(400).json({ success: false, message });
     }
 
     const discountAmount = Math.round((originalPrice * coupon.discountPercent) / 100);

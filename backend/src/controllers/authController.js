@@ -274,7 +274,7 @@ exports.login = async (req, res) => {
     }
 
     // Start the one-day free trial on the account's first login.
-    await ensureTrialStarted(user);
+    const trialJustStarted = await ensureTrialStarted(user);
 
     const token = generateToken(user._id, user.role);
 
@@ -284,6 +284,9 @@ exports.login = async (req, res) => {
       data: {
         user: filterUser(user),
         token,
+        // True only when this login began the free trial — the frontend
+        // uses this to show the one-time welcome + trial modal.
+        trialJustStarted,
       },
     });
   } catch (error) {

@@ -23,6 +23,20 @@ api.interceptors.response.use(
       localStorage.removeItem("token");
       window.location.href = "/login";
     }
+    // Subscription paywall: send the user to /search, where the gate shows
+    // the plan cards. If already there, reload so the gate re-checks status
+    // (it may have expired mid-session while children were mounted).
+    if (
+      error.response?.status === 402 &&
+      error.response?.data?.code === "SUBSCRIPTION_REQUIRED"
+    ) {
+      const path = window.location.pathname;
+      if (!path.startsWith("/search")) {
+        window.location.href = "/search";
+      } else {
+        window.location.reload();
+      }
+    }
     return Promise.reject(error);
   }
 );
